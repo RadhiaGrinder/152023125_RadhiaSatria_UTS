@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>🌿 Dashboard Hidroponik IoT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+  <div class="max-w-6xl mx-auto p-6">
+    <h1 class="text-3xl font-bold text-green-700 mb-4 text-center">🌿 Dashboard Monitoring Hidroponik IoT</h1>
+
+    <!-- Kartu Ringkasan -->
+    <div id="summary" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white shadow-md rounded-xl p-4 text-center">
+        <h3 class="text-sm text-gray-500">Suhu Udara</h3>
+        <p id="suhu" class="text-3xl font-bold text-red-600">-- °C</p>
+      </div>
+      <div class="bg-white shadow-md rounded-xl p-4 text-center">
+        <h3 class="text-sm text-gray-500">Kelembapan</h3>
+        <p id="humidity" class="text-3xl font-bold text-blue-600">-- %</p>
+      </div>
+      <div class="bg-white shadow-md rounded-xl p-4 text-center">
+        <h3 class="text-sm text-gray-500">Intensitas Cahaya</h3>
+        <p id="lux" class="text-3xl font-bold text-yellow-500">-- Lux</p>
+      </div>
+    </div>
+
+    <!-- Grafik -->
+    <div class="bg-white p-4 rounded-xl shadow-md mb-6">
+      <h2 class="text-lg font-semibold mb-2 text-gray-700">📊 Grafik Suhu & Kelembapan</h2>
+      <canvas id="chartSensor" height="100"></canvas>
+    </div>
+
+    <!-- Tabel Data -->
+    <div class="bg-white p-4 rounded-xl shadow-md">
+      <h2 class="text-lg font-semibold mb-2 text-gray-700">📋 Riwayat Data Sensor</h2>
+      <div class="overflow-x-auto">
+        <table class="min-w-full border border-gray-200">
+          <thead class="bg-green-600 text-white">
+            <tr>
+              <th class="py-2 px-3">ID</th>
+              <th class="py-2 px-3">Suhu (°C)</th>
+              <th class="py-2 px-3">Kelembapan (%)</th>
+              <th class="py-2 px-3">Lux</th>
+              <th class="py-2 px-3">Waktu</th>
+            </tr>
+          </thead>
+          <tbody id="data-table" class="text-center"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const suhuElem = document.getElementById('suhu');
+    const humElem = document.getElementById('humidity');
+    const luxElem = document.getElementById('lux');
+    const tableBody = document.getElementById('data-table');
+
+    // Chart.js setup
+    const ctx = document.getElementById('chartSensor');
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'Suhu (°C)', data: [], borderColor: 'rgb(239, 68, 68)', fill: false },
+          { label: 'Kelembapan (%)', data: [], borderColor: 'rgb(59, 130, 246)', fill: false }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    async function loadData() {
+      const res = await fetch('api.php');
+      const data = await res.json();
+
+      if (!data.length) return;
+
+      // Update summary (data terbaru)
+      const latest = data[0];
+      suhuElem.textContent = latest.suhu + ' °C';
+      humElem.textContent = latest.humidity + ' %';
+      luxElem.textContent = latest.lux + ' Lux';
+
+      // Update table
+      tableBody.innerHTML = data.map(row => `
+        <tr class="border-b">
+          <td class="py-2">${row.id}</td>
+          <td class="py-2">${parseFloat(row.suhu).toFixed(1)}</td>
+          <td class="py-2">${parseFloat(row.humidity).toFixed(1)}</td>
+          <td class="py-2">${parseFloat(row.lux).toFixed(1)}</td>
+          <td class="py-2">${row.timestamp}</td>
+        </tr>
+      `).join('');
+
+      // Update chart (ambil 10 data terbaru)
+      const latestData = data.slice(0, 10).reverse();
+      chart.data.labels = latestData.map(d => d.timestamp.split(' ')[1]);
+      chart.data.datasets[0].data = latestData.map(d => d.suhu);
+      chart.data.datasets[1].data = latestData.map(d => d.humidity);
+      chart.update();
+    }
+
+    loadData();
+    setInterval(loadData, 5000);
+  </script>
+</body>
+</html>
